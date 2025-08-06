@@ -1,13 +1,16 @@
-
 // --- グローバル変数 ---
 let quizData = [];
 let currentBatch = [];
 let currentIndex = 0;
 let batchSize = 10;
-let currentBatchStart = 0;
+let currentMode = ''; // 'new', 'correct', 'wrong'
+
 let correctAnswers = [];
 let wrongAnswers = [];
-let currentMode = ''; // 'new', 'correct', 'wrong'
+
+let usedQuestionsNew = new Set();
+let usedQuestionsCorrect = new Set();
+let usedQuestionsWrong = new Set();
 
 const homeScreen = document.getElementById('home');
 const quizScreen = document.getElementById('quiz');
@@ -16,12 +19,8 @@ const questionEl = document.getElementById('question');
 const choicesEl = document.getElementById('choices');
 const nextButton = document.getElementById('next');
 const resultEl = document.getElementById('result');
-const reviewButton = document.getElementById('review');
-const correctListEl = document.getElementById('correct-list');
-const wrongListEl = document.getElementById('wrong-list');
 
 nextButton.disabled = true;
-reviewButton.style.display = 'none';
 
 // クイズデータを読み込む
 async function loadQuizData() {
@@ -37,35 +36,60 @@ function showHome() {
   homeScreen.style.display = 'block';
   quizScreen.style.display = 'none';
   resultScreen.style.display = 'none';
-  reviewButton.style.display = 'none';
-  correctListEl.innerHTML = '';
-  wrongListEl.innerHTML = '';
+  correctAnswers = [];
+  wrongAnswers = [];
+  usedQuestionsNew.clear();
+  usedQuestionsCorrect.clear();
+  usedQuestionsWrong.clear();
 }
 
 function startQuiz(mode) {
   currentMode = mode;
-  currentBatchStart = -batchSize;
   currentIndex = 0;
   currentBatch = [];
-  homeScreen.style.display = 'none';
-  quizScreen.style.display = 'block';
-  resultScreen.style.display = 'none';
 
   if (mode === 'new') {
     correctAnswers = [];
     wrongAnswers = [];
-    loadNextBatchFromList(quizData);
+    usedQuestionsNew = new Set();
   } else if (mode === 'correct') {
-    loadNextBatchFromList(correctAnswers);
+    usedQuestionsCorrect = new Set();
   } else if (mode === 'wrong') {
-    loadNextBatchFromList(wrongAnswers);
+    usedQuestionsWrong = new Set();
   }
+
+  homeScreen.style.display = 'none';
+  quizScreen.style.display = 'block';
+  resultScreen.style.display = 'none';
+
+  loadNextBatchFromList();
 }
 
-function loadNextBatchFromList(dataList) {
-  currentBatchStart += batchSize;
-  currentBatch = dataList.slice(currentBatchStart, currentBatchStart + batchSize);
+function getNextBatch(dataList, usedSet, batchSize) {
+  const remaining = dataList.filter(q => !usedSet.has(q.word));
+  if (remaining.length === 0) {
+    return [];
+  }
+  const nextBatch = [];
+  while (nextBatch.length < batchSize && remaining.length > 0) {
+    const idx = Math.floor(Math.random() * remaining.length);
+    const q = remaining.splice(idx, 1)[0];
+    nextBatch.push(q);
+    usedSet.add(q.word);
+  }
+  return nextBatch;
+}
+
+function loadNextBatchFromList() {
+  if (currentMode === 'new') {
+    currentBatch = getNextBatch(quizData, usedQuestionsNew, batchSize);
+  } else if (currentMode === 'correct') {
+    currentBatch = getNextBatch(correctAnswers, usedQuestionsCorrect, batchSize);
+  } else if (currentMode === 'wrong') {
+    currentBatch = getNextBatch(wrongAnswers, usedQuestionsWrong, batchSize);
+  }
   currentIndex = 0;
+
   if (currentBatch.length === 0) {
     showCompletion();
   } else {
